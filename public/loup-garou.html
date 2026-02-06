@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐺 Loup-Garou Ultimate</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Crimson Text', serif; 
+            background: #0a0e1a; 
+            color: #c9d1d9;
+            min-height: 100vh; 
+            position: relative; 
+            overflow-x: hidden;
+        }
+        
+        /* ÉTOILES ET LUNE */
+        .stars { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .star { position: absolute; width: 2px; height: 2px; background: white; border-radius: 50%; animation: twinkle 3s infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+        .moon {
+            position: fixed; top: 5%; right: 8%; width: 200px; height: 200px;
+            background: radial-gradient(circle at 30% 30%, #fff9e6 0%, #f4e5c3 40%, #8b7355 100%);
+            border-radius: 50%; box-shadow: 0 0 80px rgba(255, 249, 230, 0.4); z-index: 0; opacity: 0.8;
+        }
+        
+        #app { position: relative; z-index: 2; min-height: 100vh; }
+        
+        /* MENU PRINCIPAL */
+        .menu { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .title {
+            font-family: 'Cinzel', serif; font-size: 4.5rem; font-weight: 700; text-align: center; margin-bottom: 20px;
+            background: linear-gradient(135deg, #8b7355 0%, #d4af37 50%, #8b7355 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: 10px;
+            animation: float 4s ease-in-out infinite;
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-15px); } }
+        .subtitle { font-size: 1.3rem; color: #8b7355; text-align: center; margin-bottom: 50px; font-style: italic; }
+        
+        /* STATUT CONNEXION */
+        .connection-status {
+            position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 25px;
+            font-size: 0.9rem; font-weight: 600; z-index: 1000; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .status-connected { background: rgba(26, 138, 26, 0.9); color: #fff; border: 2px solid #6bff6b; }
+        .status-connecting { background: rgba(212, 175, 55, 0.9); color: #1a1f35; border: 2px solid #d4af37; }
+        .status-error { background: rgba(139, 0, 0, 0.9); color: #fff; border: 2px solid #ff6b6b; }
+        
+        /* CARTES */
+        .card {
+            background: rgba(16, 20, 33, 0.95); 
+            border: 3px solid rgba(139, 115, 85, 0.5); 
+            border-radius: 25px;
+            padding: 45px; 
+            width: 100%; 
+            max-width: 450px; 
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+        
+        /* INPUTS ET BOUTONS */
+        .input {
+            width: 100%; padding: 18px 24px; margin-bottom: 20px; 
+            background: rgba(10, 14, 26, 0.9);
+            border: 2px solid rgba(139, 115, 85, 0.4); 
+            border-radius: 12px; 
+            color: #d4af37;
+            font-size: 1.15rem; 
+            font-family: 'Crimson Text', serif; 
+            outline: none;
+        }
+        .input:focus { border-color: #d4af37; box-shadow: 0 0 20px rgba(212, 175, 55, 0.2); }
+        .input::placeholder { color: rgba(212, 175, 55, 0.5); }
+        
+        .btn {
+            width: 100%; padding: 18px; border-radius: 12px; font-size: 1.3rem;
+            font-family: 'Cinzel', serif; font-weight: 600; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 3px; border: none; transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #6b4423 0%, #8b5a3c 50%, #6b4423 100%);
+            border: 3px solid #d4af37; color: #fff9e6; 
+            box-shadow: 0 6px 20px rgba(107, 68, 35, 0.5);
+        }
+        .btn-primary:hover:not(:disabled) { 
+            transform: translateY(-3px); 
+            box-shadow: 0 10px 30px rgba(107, 68, 35, 0.7); 
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-secondary { 
+            background: rgba(26, 31, 53, 0.9); 
+            border: 3px solid rgba(139, 115, 85, 0.5); 
+            color: #c9d1d9; 
+        }
+        .btn-secondary:hover { 
+            border-color: #d4af37; 
+            background: rgba(26, 31, 53, 1); 
+        }
+        
+        .divider { 
+            text-align: center; 
+            margin: 30px 0; 
+            color: rgba(139, 115, 85, 0.6); 
+            font-size: 1.1rem; 
+            font-style: italic; 
+        }
+        
+        /* LOBBY */
+        .lobby { 
+            min-height: 100vh; 
+            padding: 40px 20px; 
+            max-width: 1400px; 
+            margin: 0 auto; 
+            display: grid; 
+            grid-template-columns: 2fr 1fr; 
+            gap: 30px; 
+        }
+        .lobby-title {
+            font-family: 'Cinzel', serif; 
+            font-size: 3rem; 
+            margin-bottom: 25px; 
+            text-align: center;
+            background: linear-gradient(135deg, #8b7355 0%, #d4af37 50%, #8b7355 100%);
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent;
+        }
+        .game-code-display {
+            text-align: center; 
+            margin-bottom: 40px;
+        }
+        .game-code-label {
+            font-size: 1.2rem; 
+            color: #8b7355; 
+            margin-bottom: 10px;
+        }
+        .game-code-value {
+            font-family: 'Courier New', monospace; 
+            font-size: 2.5rem; 
+            color: #d4af37;
+            background: rgba(16, 20, 33, 0.8); 
+            padding: 15px 35px; 
+            border-radius: 15px;
+            border: 3px solid rgba(212, 175, 55, 0.4); 
+            letter-spacing: 12px; 
+            display: inline-block;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .game-code-value:hover {
+            background: rgba(26, 31, 53, 0.9);
+            border-color: #d4af37;
+        }
+        
+        /* JOUEURS */
+        .player-card {
+            background: rgba(16, 20, 33, 0.9); 
+            border: 2px solid rgba(139, 115, 85, 0.3);
+            border-radius: 18px; 
+            padding: 25px; 
+            margin-bottom: 18px; 
+            display: flex; 
+            align-items: center; 
+            gap: 20px;
+        }
+        .player-number { 
+            font-family: 'Cinzel', serif; 
+            font-size: 1.8rem; 
+            color: #d4af37; 
+            min-width: 50px; 
+            text-align: center; 
+        }
+        .player-name { 
+            flex: 1; 
+            font-size: 1.4rem; 
+        }
+        .host-badge {
+            background: linear-gradient(135deg, #d4af37 0%, #f4c542 100%);
+            color: #1a1f35; 
+            padding: 8px 20px; 
+            border-radius: 25px; 
+            font-weight: 700;
+        }
+        .gm-badge { 
+            background: #8b0000; 
+            color: #fff; 
+            padding: 8px 20px; 
+            border-radius: 25px; 
+            font-weight: 700; 
+        }
+        
+        /* CONFIG PANEL */
+        .config-panel {
+            background: rgba(16, 20, 33, 0.9); 
+            border: 3px solid rgba(139, 115, 85, 0.4);
+            border-radius: 20px; 
+            padding: 30px; 
+            margin-bottom: 20px;
+        }
+        .config-title {
+            font-family: 'Cinzel', serif; 
+            font-size: 1.8rem; 
+            color: #d4af37;
+            margin-bottom: 20px; 
+            text-align: center;
+        }
+        .role-toggle {
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            padding: 15px; 
+            background: rgba(26, 31, 53, 0.6); 
+            border-radius: 10px;
+            margin-bottom: 10px; 
+            cursor: pointer; 
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .role-toggle:hover { 
+            border-color: #d4af37; 
+            background: rgba(26, 31, 53, 0.8);
+        }
+        .role-toggle.disabled { 
+            opacity: 0.5; 
+            cursor: not-allowed;
+        }
+        .toggle-switch {
+            width: 50px; 
+            height: 26px; 
+            background: #4a5568; 
+            border-radius: 13px;
+            position: relative; 
+            transition: background 0.3s;
+        }
+        .toggle-switch.active { background: #d4af37; }
+        .toggle-slider {
+            position: absolute; 
+            top: 3px; 
+            left: 3px; 
+            width: 20px; 
+            height: 20px;
+            background: white; 
+            border-radius: 50%; 
+            transition: transform 0.3s;
+        }
+        .toggle-switch.active .toggle-slider { transform: translateX(24px); }
+        
+        /* CHAT */
+        .lobby-chat {
+            background: rgba(16, 20, 33, 0.9); 
+            border: 3px solid rgba(139, 115, 85, 0.4);
+            border-radius: 20px; 
+            overflow: hidden; 
+            height: 500px; 
+            display: flex; 
+            flex-direction: column;
+        }
+        .chat-header {
+            padding: 20px; 
+            background: rgba(107, 68, 35, 0.3); 
+            font-size: 1.4rem;
+            font-family: 'Cinzel', serif; 
+            text-align: center; 
+            color: #d4af37;
+        }
+        .chat-messages { 
+            flex: 1; 
+            overflow-y: auto; 
+            padding: 20px; 
+        }
+        .chat-messages::-webkit-scrollbar { width: 8px; }
+        .chat-messages::-webkit-scrollbar-track { background: rgba(26, 31, 53, 0.4); }
+        .chat-messages::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.4); border-radius: 4px; }
+        .chat-message { 
+            margin-bottom: 15px; 
+            padding: 12px; 
+            background: rgba(26, 31, 53, 0.4); 
+            border-radius: 10px; 
+        }
+        .chat-author { 
+            font-weight: 700; 
+            color: #d4af37; 
+            margin-right: 10px; 
+        }
+        .chat-input-container { 
+            display: flex; 
+            gap: 15px; 
+            padding: 20px; 
+            border-top: 3px solid rgba(139, 115, 85, 0.3); 
+        }
+        .chat-input {
+            flex: 1; 
+            padding: 15px; 
+            background: rgba(10, 14, 26, 0.9);
+            border: 2px solid rgba(139, 115, 85, 0.4); 
+            border-radius: 12px;
+            color: #c9d1d9; 
+            font-size: 1.05rem; 
+            outline: none;
+        }
+        .chat-input:focus {
+            border-color: #d4af37;
+        }
+        .chat-send {
+            padding: 15px 30px; 
+            background: linear-gradient(135deg, #d4af37 0%, #f4c542 100%);
+            border: none; 
+            border-radius: 12px; 
+            color: #1a1f35; 
+            font-weight: 700; 
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .chat-send:hover {
+            transform: scale(1.05);
+        }
+        
+        /* VOICE CONTROLS */
+        .voice-controls {
+            background: rgba(16, 20, 33, 0.9); 
+            border: 3px solid rgba(139, 115, 85, 0.4);
+            border-radius: 20px; 
+            padding: 20px; 
+            margin-bottom: 20px;
+        }
+        .voice-btn {
+            width: 100%; 
+            padding: 15px; 
+            border-radius: 12px; 
+            font-size: 1.1rem;
+            font-family: 'Cinzel', serif; 
+            font-weight: 600; 
+            cursor: pointer;
+            border: 3px solid; 
+            transition: all 0.3s; 
+            margin-bottom: 10px;
+        }
+        .voice-btn-off { 
+            background: rgba(139, 0, 0, 0.3); 
+            border-color: #8b0000; 
+            color: #ff6b6b; 
+        }
+        .voice-btn-off:hover {
+            background: rgba(139, 0, 0, 0.5);
+        }
+        .voice-btn-on { 
+            background: rgba(26, 138, 26, 0.3); 
+            border-color: #1a8a1a; 
+            color: #6bff6b; 
+        }
+        .voice-btn-on:hover {
+            background: rgba(26, 138, 26, 0.5);
+        }
+        
+        /* MESSAGE D'ERREUR */
+        .error-message {
+            background: rgba(139, 0, 0, 0.2);
+            border: 2px solid #8b0000;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: #ff6b6b;
+            text-align: center;
+        }
+        
+        /* RESPONSIVE */
+        @media (max-width: 1200px) {
+            .lobby { 
+                grid-template-columns: 1fr; 
+            }
+            .title {
+                font-size: 3rem;
+            }
+            .game-code-value {
+                font-size: 2rem;
+                padding: 12px 25px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2.5rem;
+                letter-spacing: 5px;
+            }
+            .moon {
+                width: 120px;
+                height: 120px;
+            }
+            .card {
+                padding: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    <div class="moon"></div>
+    <div id="app"></div>
+
+    <script>
+        // Créer les étoiles
+        const starsContainer = document.getElementById('stars');
+        for (let i = 0; i < 100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDelay = Math.random() * 3 + 's';
+            starsContainer.appendChild(star);
+        }
+
+        // 🌐 CONNEXION AUTOMATIQUE AU SERVEUR EN LIGNE
+        // L'URL du serveur sera détectée automatiquement
+        // Si vous hébergez sur Glitch, Render, Railway, etc., ça marche tout seul !
+        const BACKEND_URL = window.location.origin;
+
+        // État de connexion
+        let connectionStatus = 'connecting';
+
+        // Voice Chat
+        let localStream = null;
+        let peerConnections = new Map();
+        let voiceEnabled = false;
+
+        // État du jeu
+        let state = {
+            socket: null,
+            gameState: 'menu',
+            gameCode: '',
+            playerId: null,
+            isHost: false,
+            players: [],
+            myRole: null,
+            myTeam: null,
+            phase: 'lobby',
+            lobbyMessages: [],
+            gameMasterId: null,
+            isGameMaster: false,
+            roleConfig: {
+                werewolf: true,
+                seer: true,
+                witch: true,
+                hunter: true,
+                cupid: true,
+                little_girl: true,
+                savior: true,
+                elder: true,
+                thief: true
+            }
+        };
+
+        // Icônes et noms des rôles
+        const getRoleIcon = (role) => ({
+            villager: '👨',
+            werewolf: '🐺',
+            seer: '🔮',
+            witch: '🧙',
+            hunter: '🏹',
+            cupid: '💘',
+            little_girl: '👧',
+            savior: '🛡️',
+            elder: '👴',
+            thief: '🎭'
+        })[role] || '❓';
+
+        const getRoleName = (role) => ({
+            villager: 'Villageois',
+            werewolf: 'Loup-Garou',
+            seer: 'Voyante',
+            witch: 'Sorcière',
+            hunter: 'Chasseur',
+            cupid: 'Cupidon',
+            little_girl: 'Petite Fille',
+            savior: 'Salvateur',
+            elder: 'Ancien',
+            thief: 'Voleur'
+        })[role] || 'Inconnu';
+
+        // ===== VOICE CHAT =====
+        async function toggleVoiceChat() {
+            if (voiceEnabled) {
+                stopVoiceChat();
+            } else {
+                await startVoiceChat();
+            }
+        }
+
+        async function startVoiceChat() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                voiceEnabled = true;
+                
+                state.players.forEach(player => {
+                    if (player.socketId && player.socketId !== state.socket.id) {
+                        createPeerConnection(player.socketId);
+                    }
+                });
+                
+                render();
+            } catch (error) {
+                alert('Impossible d\'accéder au microphone : ' + error.message);
+                console.error('Erreur microphone:', error);
+            }
+        }
+
+        function stopVoiceChat() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            
+            peerConnections.forEach(pc => pc.close());
+            peerConnections.clear();
+            
+            voiceEnabled = false;
+            render();
+        }
+
+        function createPeerConnection(targetSocketId) {
+            const pc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+            
+            if (localStream) {
+                localStream.getTracks().forEach(track => {
+                    pc.addTrack(track, localStream);
+                });
+            }
+            
+            pc.ontrack = (event) => {
+                const audio = new Audio();
+                audio.srcObject = event.streams[0];
+                audio.play().catch(err => console.error('Erreur lecture audio:', err));
+            };
+            
+            pc.onicecandidate = (event) => {
+                if (event.candidate && state.socket) {
+                    state.socket.emit('voice_ice_candidate', {
+                        candidate: event.candidate,
+                        targetSocketId
+                    });
+                }
+            };
+            
+            peerConnections.set(targetSocketId, pc);
+            
+            pc.createOffer().then(offer => {
+                pc.setLocalDescription(offer);
+                if (state.socket) {
+                    state.socket.emit('voice_offer', { offer, targetSocketId });
+                }
+            }).catch(err => console.error('Erreur création offre:', err));
+        }
+
+        // ===== SOCKET =====
+        function initSocket() {
+            console.log('🔌 Connexion au serveur:', BACKEND_URL);
+            state.socket = io(BACKEND_URL, {
+                reconnection: true,
+                reconnectionDelay: 1000,
+                reconnectionAttempts: 10,
+                timeout: 10000,
+                transports: ['websocket', 'polling']
+            });
+
+            // Gestion de la connexion
+            state.socket.on('connect', () => {
+                console.log('✅ Connecté au serveur');
+                connectionStatus = 'connected';
+                render();
+            });
+
+            state.socket.on('connect_error', (error) => {
+                console.error('❌ Erreur de connexion:', error.message);
+                connectionStatus = 'error';
+                render();
+            });
+
+            state.socket.on('disconnect', (reason) => {
+                console.warn('⚠️ Déconnecté:', reason);
+                connectionStatus = 'disconnected';
+                render();
+            });
+
+            state.socket.on('reconnect', () => {
+                console.log('✅ Reconnecté');
+                connectionStatus = 'connected';
+                render();
+            });
+
+            // Événements du jeu
+            state.socket.on('game_created', (data) => {
+                state.gameCode = data.gameCode;
+                state.playerId = data.playerId;
+                state.isHost = data.isHost;
+                state.gameState = 'lobby';
+                console.log('🎮 Partie créée:', data.gameCode);
+                render();
+            });
+
+            state.socket.on('game_joined', (data) => {
+                state.gameCode = data.gameCode;
+                state.playerId = data.playerId;
+                state.isHost = data.isHost;
+                state.gameState = 'lobby';
+                console.log('👥 Partie rejointe:', data.gameCode);
+                render();
+            });
+
+            state.socket.on('lobby_update', (data) => {
+                state.players = data.players || [];
+                state.gameMasterId = data.gameMasterId || null;
+                state.roleConfig = data.roleConfig || state.roleConfig;
+                state.isGameMaster = state.gameMasterId === state.playerId;
+                render();
+            });
+
+            state.socket.on('new_lobby_message', (msg) => {
+                state.lobbyMessages.push(msg);
+                render();
+                
+                // Auto-scroll
+                setTimeout(() => {
+                    const chatEl = document.getElementById('lobby-chat-messages');
+                    if (chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+                }, 100);
+            });
+
+            state.socket.on('role_assigned', (data) => {
+                state.myRole = data.role;
+                state.myTeam = data.team;
+                state.gameState = 'game';
+                console.log('🎭 Rôle assigné:', data.role);
+                render();
+            });
+
+            state.socket.on('phase_change', (data) => {
+                state.phase = data.phase;
+                console.log('📍 Nouvelle phase:', data.phase);
+                render();
+            });
+
+            state.socket.on('error', (data) => {
+                alert('❌ ' + data.message);
+            });
+
+            // WebRTC
+            state.socket.on('voice_offer', (data) => {
+                const pc = new RTCPeerConnection({
+                    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                });
+                
+                if (localStream) {
+                    localStream.getTracks().forEach(track => {
+                        pc.addTrack(track, localStream);
+                    });
+                }
+                
+                pc.ontrack = (event) => {
+                    const audio = new Audio();
+                    audio.srcObject = event.streams[0];
+                    audio.play().catch(err => console.error('Erreur lecture audio:', err));
+                };
+                
+                pc.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        state.socket.emit('voice_ice_candidate', {
+                            candidate: event.candidate,
+                            targetSocketId: data.fromSocketId
+                        });
+                    }
+                };
+                
+                peerConnections.set(data.fromSocketId, pc);
+                
+                pc.setRemoteDescription(new RTCSessionDescription(data.offer))
+                    .then(() => pc.createAnswer())
+                    .then(answer => pc.setLocalDescription(answer))
+                    .then(() => {
+                        state.socket.emit('voice_answer', {
+                            answer: pc.localDescription,
+                            targetSocketId: data.fromSocketId
+                        });
+                    })
+                    .catch(err => console.error('Erreur WebRTC:', err));
+            });
+
+            state.socket.on('voice_answer', (data) => {
+                const pc = peerConnections.get(data.fromSocketId);
+                if (pc) {
+                    pc.setRemoteDescription(new RTCSessionDescription(data.answer))
+                        .catch(err => console.error('Erreur setRemoteDescription:', err));
+                }
+            });
+
+            state.socket.on('voice_ice_candidate', (data) => {
+                const pc = peerConnections.get(data.fromSocketId);
+                if (pc && data.candidate) {
+                    pc.addIceCandidate(new RTCIceCandidate(data.candidate))
+                        .catch(err => console.error('Erreur addIceCandidate:', err));
+                }
+            });
+        }
+
+        // ===== ACTIONS =====
+        function createGame() {
+            const pseudo = document.getElementById('pseudo-create').value.trim();
+            if (!pseudo) {
+                alert('Entre ton pseudo !');
+                return;
+            }
+            if (connectionStatus !== 'connected') {
+                alert('Connexion au serveur en cours...');
+                return;
+            }
+            state.socket.emit('create_game', { pseudo });
+        }
+
+        function joinGame() {
+            const pseudo = document.getElementById('pseudo-join').value.trim();
+            const gameCode = document.getElementById('game-code-join').value.trim().toUpperCase();
+            
+            if (!pseudo || !gameCode) {
+                alert('Remplis tous les champs !');
+                return;
+            }
+            if (connectionStatus !== 'connected') {
+                alert('Connexion au serveur en cours...');
+                return;
+            }
+            state.socket.emit('join_game', { pseudo, gameCode });
+        }
+
+        function copyGameCode() {
+            const code = state.gameCode;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(code)
+                    .then(() => alert('Code copié : ' + code))
+                    .catch(() => alert('Code de partie : ' + code));
+            } else {
+                alert('Code de partie : ' + code);
+            }
+        }
+
+        function toggleRole(role) {
+            if (!state.isHost) return;
+            if (role === 'werewolf') return;
+            
+            const newValue = !state.roleConfig[role];
+            state.socket.emit('toggle_role', { role, enabled: newValue });
+        }
+
+        function setGameMaster(playerId) {
+            if (!state.isHost) return;
+            state.socket.emit('set_game_master', { playerId });
+        }
+
+        function removeGameMaster() {
+            if (!state.isHost) return;
+            state.socket.emit('remove_game_master');
+        }
+
+        function sendLobbyMessage() {
+            const input = document.getElementById('lobby-message-input');
+            const message = input.value.trim();
+            
+            if (message) {
+                state.socket.emit('send_lobby_message', { message });
+                input.value = '';
+            }
+        }
+
+        function startGame() {
+            if (!state.isHost) return;
+            if (state.players.length < 6 || state.players.length > 18) {
+                alert('Il faut entre 6 et 18 joueurs !');
+                return;
+            }
+            state.socket.emit('start_game');
+        }
+
+        // ===== RENDER =====
+        function getConnectionStatusHTML() {
+            const statuses = {
+                connected: { class: 'status-connected', text: '🟢 Connecté' },
+                connecting: { class: 'status-connecting', text: '🟡 Connexion...' },
+                disconnected: { class: 'status-connecting', text: '🟡 Reconnexion...' },
+                error: { class: 'status-error', text: '🔴 Erreur de connexion' }
+            };
+            const status = statuses[connectionStatus] || statuses.error;
+            return `<div class="connection-status ${status.class}">${status.text}</div>`;
+        }
+
+        function renderMenu() {
+            return `
+                ${getConnectionStatusHTML()}
+                <div class="menu">
+                    <h1 class="title">LOUP-GAROU</h1>
+                    <p class="subtitle">Le village attend ton arrivée</p>
+                    
+                    <div class="card">
+                        <h2 style="font-family: 'Cinzel', serif; font-size: 2rem; color: #d4af37; text-align: center; margin-bottom: 30px;">
+                            👑 Créer une partie
+                        </h2>
+                        <input type="text" 
+                               id="pseudo-create" 
+                               class="input" 
+                               placeholder="Entre ton pseudo..."
+                               onkeypress="if(event.key==='Enter') createGame()"
+                               maxlength="20">
+                        <button onclick="createGame()" 
+                                class="btn btn-primary"
+                                ${connectionStatus !== 'connected' ? 'disabled' : ''}>
+                            Créer
+                        </button>
+                        
+                        <div class="divider">— ou —</div>
+                        
+                        <h2 style="font-family: 'Cinzel', serif; font-size: 2rem; color: #d4af37; text-align: center; margin-bottom: 30px;">
+                            🎮 Rejoindre une partie
+                        </h2>
+                        <input type="text" 
+                               id="pseudo-join" 
+                               class="input" 
+                               placeholder="Ton pseudo..."
+                               maxlength="20">
+                        <input type="text" 
+                               id="game-code-join" 
+                               class="input" 
+                               placeholder="Code de partie (ex: ABC123)"
+                               onkeypress="if(event.key==='Enter') joinGame()"
+                               maxlength="6"
+                               style="text-transform: uppercase;">
+                        <button onclick="joinGame()" 
+                                class="btn btn-primary"
+                                ${connectionStatus !== 'connected' ? 'disabled' : ''}>
+                            Rejoindre
+                        </button>
+                    </div>
+                    
+                    ${connectionStatus === 'error' ? `
+                        <div style="max-width: 450px; margin-top: 30px;">
+                            <div class="error-message">
+                                ⚠️ Impossible de se connecter au serveur<br>
+                                Vérifie que le serveur est bien en ligne
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function renderLobby() {
+            return `
+                ${getConnectionStatusHTML()}
+                <div class="lobby">
+                    <div class="lobby-main">
+                        <h1 class="lobby-title">🏰 Lobby</h1>
+                        
+                        <div class="game-code-display">
+                            <div class="game-code-label">Code de la partie :</div>
+                            <div class="game-code-value" onclick="copyGameCode()" title="Cliquer pour copier">
+                                ${state.gameCode}
+                            </div>
+                            <p style="text-align: center; margin-top: 10px; font-size: 0.9rem; color: #8b7355;">
+                                Clique sur le code pour le copier
+                            </p>
+                        </div>
+                        
+                        ${state.isHost ? `
+                            <div class="config-panel">
+                                <div class="config-title">⚙️ Configuration des Rôles</div>
+                                ${Object.entries({
+                                    werewolf: '🐺 Loups-Garous',
+                                    seer: '🔮 Voyante',
+                                    witch: '🧙 Sorcière',
+                                    hunter: '🏹 Chasseur',
+                                    cupid: '💘 Cupidon',
+                                    little_girl: '👧 Petite Fille',
+                                    savior: '🛡️ Salvateur',
+                                    elder: '👴 Ancien',
+                                    thief: '🎭 Voleur'
+                                }).map(([role, label]) => `
+                                    <div class="role-toggle ${role === 'werewolf' ? 'disabled' : ''}" 
+                                         onclick="${role === 'werewolf' ? '' : `toggleRole('${role}')`}">
+                                        <span>${label}</span>
+                                        <div class="toggle-switch ${state.roleConfig[role] ? 'active' : ''}">
+                                            <div class="toggle-slider"></div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            
+                            <div class="config-panel">
+                                <div class="config-title">🎭 Maître du Jeu</div>
+                                ${state.gameMasterId ? `
+                                    <p style="text-align: center; margin-bottom: 15px;">
+                                        MJ : ${state.players.find(p => p.id === state.gameMasterId)?.pseudo}
+                                    </p>
+                                    <button onclick="removeGameMaster()" class="btn btn-secondary" style="font-size: 1rem;">
+                                        Retirer le MJ
+                                    </button>
+                                ` : `
+                                    <p style="text-align: center; margin-bottom: 15px; color: #8b7355;">
+                                        Choisis un joueur pour MJ (optionnel)
+                                    </p>
+                                    ${state.players.map(p => `
+                                        <button onclick="setGameMaster('${p.id}')" 
+                                                class="btn btn-secondary" 
+                                                style="font-size: 1rem; margin-bottom: 10px;">
+                                            ${p.pseudo}
+                                        </button>
+                                    `).join('')}
+                                `}
+                            </div>
+                        ` : ''}
+                        
+                        <div style="margin-bottom: 30px;">
+                            ${state.players.map((p, i) => `
+                                <div class="player-card">
+                                    <span class="player-number">${i + 1}</span>
+                                    <span class="player-name">${p.pseudo}</span>
+                                    ${p.isHost ? '<span class="host-badge">👑 Hôte</span>' : ''}
+                                    ${p.id === state.gameMasterId ? '<span class="gm-badge">🎭 MJ</span>' : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <div style="text-align: center; font-size: 1.5rem; margin: 30px 0; color: #d4af37;">
+                            ${state.players.length} joueur${state.players.length > 1 ? 's' : ''} (6-18)
+                        </div>
+                        
+                        ${state.isHost ? `
+                            <button onclick="startGame()" 
+                                    class="btn ${state.players.length >= 6 && state.players.length <= 18 ? 'btn-primary' : 'btn-secondary'}" 
+                                    ${state.players.length < 6 || state.players.length > 18 ? 'disabled' : ''}>
+                                🎮 Lancer la partie
+                            </button>
+                        ` : ''}
+                    </div>
+                    
+                    <div class="lobby-sidebar">
+                        <div class="voice-controls">
+                            <div class="config-title">🎤 Chat Vocal</div>
+                            <button onclick="toggleVoiceChat()" 
+                                    class="voice-btn ${voiceEnabled ? 'voice-btn-on' : 'voice-btn-off'}">
+                                ${voiceEnabled ? '🎤 Micro ON' : '🔇 Micro OFF'}
+                            </button>
+                            <p style="text-align: center; font-size: 0.9rem; color: #8b7355; font-style: italic;">
+                                ${voiceEnabled ? 'Tu es audible par tous' : 'Clique pour activer ton micro'}
+                            </p>
+                        </div>
+                        
+                        <div class="lobby-chat">
+                            <div class="chat-header">💬 Chat du Lobby</div>
+                            <div class="chat-messages" id="lobby-chat-messages">
+                                ${state.lobbyMessages.map(m => `
+                                    <div class="chat-message">
+                                        <span class="chat-author">${m.pseudo}:</span> ${m.text}
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="chat-input-container">
+                                <input type="text" 
+                                       id="lobby-message-input" 
+                                       class="chat-input" 
+                                       placeholder="Message..."
+                                       onkeypress="if(event.key==='Enter') sendLobbyMessage()"
+                                       maxlength="200">
+                                <button onclick="sendLobbyMessage()" class="chat-send">Envoyer</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGame() {
+            return `
+                ${getConnectionStatusHTML()}
+                <div style="padding: 30px 20px; max-width: 1500px; margin: 0 auto;">
+                    <h2 style="font-family: 'Cinzel', serif; font-size: 2.5rem; color: #d4af37; text-align: center; margin-bottom: 30px;">
+                        Phase : ${state.phase}
+                    </h2>
+                    <div style="text-align: center; margin-bottom: 40px;">
+                        <div style="font-size: 4rem; margin-bottom: 10px;">
+                            ${getRoleIcon(state.myRole)}
+                        </div>
+                        <div style="font-size: 2rem; color: #d4af37;">
+                            ${getRoleName(state.myRole)}
+                        </div>
+                    </div>
+                    <div style="text-align: center; font-size: 1.2rem; color: #8b7355;">
+                        La partie est en cours...
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            if (state.gameState === 'menu') {
+                app.innerHTML = renderMenu();
+            } else if (state.gameState === 'lobby') {
+                app.innerHTML = renderLobby();
+                
+                // Auto-scroll chat
+                setTimeout(() => {
+                    const chatEl = document.getElementById('lobby-chat-messages');
+                    if (chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+                }, 100);
+            } else if (state.gameState === 'game') {
+                app.innerHTML = renderGame();
+            }
+        }
+
+        // Initialisation
+        window.addEventListener('DOMContentLoaded', () => {
+            initSocket();
+            render();
+        });
+
+        // Gestion de la fermeture
+        window.addEventListener('beforeunload', () => {
+            stopVoiceChat();
+        });
+    </script>
+</body>
+</html>
